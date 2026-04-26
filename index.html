@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cam Report">
+<meta name="theme-color" content="#0a0a0a">
+<title>Cam Report</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet">
+
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0a;
+    --surface: #141414;
+    --surface2: #1e1e1e;
+    --surface3: #282828;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #f0ede8;
+    --text2: #8a8680;
+    --text3: #5a5654;
+    --accent: #e8d5a3;
+    --accent2: #c4a96b;
+    --accent-dim: rgba(232,213,163,0.1);
+    --red: #e05c5c;
+    --green: #5ce08a;
+    --blue: #5ca8e0;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+  }
+
+  #app {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    max-width: 430px;
+    margin: 0 auto;
+  }
+
+  /* ── VIEWS ── */
+  .view { display: none; flex-direction: column; height: 100%; }
+  .view.active { display: flex; }
+
+  /* ── HOME VIEW ── */
+  .home-header {
+    padding: calc(var(--safe-top) + 20px) 24px 20px;
+    border-bottom: 0.5px solid var(--border);
+  }
+  .home-header h1 {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--text3);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    font-family: 'DM Mono', monospace;
+    margin-bottom: 4px;
+  }
+  .home-header p {
+    font-size: 22px;
+    font-weight: 300;
+    color: var(--text);
+    letter-spacing: -0.02em;
+  }
+  .home-header span { color: var(--accent); }
+
+  .reports-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 24px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .reports-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    height: 300px;
+    color: var(--text3);
+    text-align: center;
+  }
+  .reports-empty svg { opacity: 0.3; }
+  .reports-empty p { font-size: 14px; }
+
+  .report-card {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    transition: background 0.15s;
+    position: relative;
+  }
+  .report-card:active { background: var(--surface2); }
+  .report-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 8px;
+  }
+  .report-card-title {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .report-card-badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    padding: 3px 8px;
+    border-radius: 20px;
+    font-weight: 400;
+  }
+  .badge-draft { background: var(--surface3); color: var(--text2); }
+  .badge-complete { background: rgba(92,224,138,0.12); color: var(--green); border: 0.5px solid rgba(92,224,138,0.2); }
+  .report-card-meta {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--text3);
+    display: flex;
+    gap: 12px;
+  }
+  .report-card-meta span { display: flex; align-items: center; gap: 4px; }
+  .delete-btn {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    background: none;
+    border: none;
+    color: var(--text3);
+    font-size: 18px;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 6px;
+    transition: color 0.15s;
+    line-height: 1;
+  }
+  .delete-btn:active { color: var(--red); }
+
+  .fab {
+    position: fixed;
+    bottom: calc(var(--safe-bottom) + 24px);
+    right: 50%;
+    transform: translateX(calc(50% + min(50vw - 24px, 215px - 24px)));
+    background: var(--accent);
+    color: #0a0a0a;
+    border: none;
+    border-radius: 50px;
+    padding: 14px 28px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 4px 24px rgba(232,213,163,0.2);
+    transition: transform 0.15s, box-shadow 0.15s;
+    z-index: 10;
+  }
+  .fab:active { transform: translateX(calc(50% + min(50vw - 24px, 215px - 24px))) scale(0.96); }
+
+  /* ── FORM VIEW ── */
+  .form-nav {
+    padding: calc(var(--safe-top) + 16px) 20px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 0.5px solid var(--border);
+  }
+  .back-btn {
+    background: var(--surface2);
+    border: 0.5px solid var(--border2);
+    color: var(--text);
+    border-radius: var(--radius-sm);
+    padding: 8px 12px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .back-btn:active { background: var(--surface3); }
+  .form-nav-title { flex: 1; font-size: 15px; font-weight: 500; color: var(--text2); }
+  .save-btn {
+    background: var(--accent);
+    color: #0a0a0a;
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 8px 16px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .save-btn:active { opacity: 0.8; }
+
+  /* Progress pills */
+  .progress-bar {
+    display: flex;
+    gap: 4px;
+    padding: 12px 20px;
+    border-bottom: 0.5px solid var(--border);
+  }
+  .pill {
+    flex: 1;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--surface3);
+    transition: background 0.3s;
+  }
+  .pill.active { background: var(--accent); }
+  .pill.done { background: var(--accent2); }
+
+  /* Steps */
+  .step-label {
+    padding: 8px 20px 0;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    color: var(--text3);
+    text-transform: uppercase;
+  }
+
+  .form-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 20px 120px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .section-title {
+    font-size: 20px;
+    font-weight: 300;
+    color: var(--text);
+    letter-spacing: -0.02em;
+    margin: 20px 0 16px;
+  }
+
+  .field {
+    margin-bottom: 14px;
+  }
+  .field label {
+    display: block;
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text3);
+    font-family: 'DM Mono', monospace;
+    margin-bottom: 6px;
+  }
+  .field input, .field select, .field textarea {
+    width: 100%;
+    background: var(--surface);
+    border: 0.5px solid var(--border2);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    padding: 12px 14px;
+    outline: none;
+    appearance: none;
+    -webkit-appearance: none;
+    transition: border-color 0.15s;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    border-color: var(--accent2);
+  }
+  .field textarea { resize: none; height: 80px; line-height: 1.5; }
+  .field select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%235a5654' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    padding-right: 36px;
+  }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* Roll entries */
+  .rolls-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 20px 0 12px;
+  }
+  .add-roll-btn {
+    background: var(--accent-dim);
+    border: 0.5px solid rgba(232,213,163,0.2);
+    color: var(--accent);
+    border-radius: var(--radius-sm);
+    padding: 8px 14px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.15s;
+  }
+  .add-roll-btn:active { background: rgba(232,213,163,0.18); }
+
+  .roll-entry {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    margin-bottom: 10px;
+    position: relative;
+  }
+  .roll-entry-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .roll-number {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--accent2);
+    letter-spacing: 0.06em;
+  }
+  .remove-roll {
+    background: none;
+    border: none;
+    color: var(--text3);
+    font-size: 18px;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 4px;
+    line-height: 1;
+    transition: color 0.15s;
+  }
+  .remove-roll:active { color: var(--red); }
+
+  /* Step nav */
+  .step-nav {
+    position: fixed;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 430px;
+    background: var(--bg);
+    border-top: 0.5px solid var(--border);
+    padding: 12px 20px calc(var(--safe-bottom) + 12px);
+    display: flex;
+    gap: 10px;
+  }
+  .step-prev {
+    flex: 1;
+    background: var(--surface);
+    border: 0.5px solid var(--border2);
+    color: var(--text2);
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .step-prev:active { background: var(--surface2); }
+  .step-next {
+    flex: 2;
+    background: var(--accent);
+    border: none;
+    color: #0a0a0a;
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .step-next:active { opacity: 0.85; }
+
+  /* ── REVIEW VIEW ── */
+  .review-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 20px 120px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .review-section {
+    margin: 20px 0;
+  }
+  .review-section-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    color: var(--text3);
+    text-transform: uppercase;
+    padding-bottom: 10px;
+    border-bottom: 0.5px solid var(--border);
+    margin-bottom: 10px;
+  }
+  .review-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 7px 0;
+    border-bottom: 0.5px solid var(--border);
+  }
+  .review-row:last-child { border-bottom: none; }
+  .review-key {
+    font-size: 13px;
+    color: var(--text3);
+    flex-shrink: 0;
+    margin-right: 12px;
+  }
+  .review-val {
+    font-size: 14px;
+    color: var(--text);
+    text-align: right;
+    font-family: 'DM Mono', monospace;
+  }
+  .roll-review {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+    margin-bottom: 8px;
+  }
+  .roll-review-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--accent2);
+    margin-bottom: 8px;
+  }
+
+  .complete-btn {
+    width: 100%;
+    background: var(--green);
+    border: none;
+    color: #0a0a0a;
+    border-radius: var(--radius-sm);
+    padding: 16px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 16px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .complete-btn:active { opacity: 0.85; }
+  .export-btn {
+    width: 100%;
+    background: var(--surface);
+    border: 0.5px solid var(--border2);
+    color: var(--text);
+    border-radius: var(--radius-sm);
+    padding: 16px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 16px;
+    cursor: pointer;
+    margin-top: 10px;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: calc(var(--safe-bottom) + 90px);
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--surface2);
+    border: 0.5px solid var(--border2);
+    color: var(--text);
+    padding: 12px 20px;
+    border-radius: 50px;
+    font-size: 14px;
+    opacity: 0;
+    transition: opacity 0.2s, transform 0.2s;
+    pointer-events: none;
+    white-space: nowrap;
+    z-index: 100;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Section divider */
+  .divider {
+    height: 0.5px;
+    background: var(--border);
+    margin: 20px 0;
+  }
+
+  input[type="date"], input[type="time"] {
+    color-scheme: dark;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ── HOME VIEW ── -->
+  <div class="view active" id="view-home">
+    <div class="home-header">
+      <h1>2nd AC</h1>
+      <p>Camera <span>Reports</span></p>
+    </div>
+    <div class="reports-scroll" id="reports-list">
+      <div class="reports-empty" id="empty-state">
+        <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+          <rect x="8" y="4" width="24" height="32" rx="3" stroke="#f0ede8" stroke-width="1.5"/>
+          <line x1="14" y1="14" x2="26" y2="14" stroke="#f0ede8" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="14" y1="20" x2="26" y2="20" stroke="#f0ede8" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="14" y1="26" x2="20" y2="26" stroke="#f0ede8" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <p>No reports yet.<br>Tap + to create one.</p>
+      </div>
+    </div>
+    <button class="fab" onclick="startNewReport()">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><line x1="8" y1="2" x2="8" y2="14" stroke="#0a0a0a" stroke-width="2" stroke-linecap="round"/><line x1="2" y1="8" x2="14" y2="8" stroke="#0a0a0a" stroke-width="2" stroke-linecap="round"/></svg>
+      New Report
+    </button>
+  </div>
+
+  <!-- ── FORM VIEW ── -->
+  <div class="view" id="view-form">
+    <div class="form-nav">
+      <button class="back-btn" onclick="goHome()">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M9 2L4 7l5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Reports
+      </button>
+      <span class="form-nav-title" id="form-nav-title">New Report</span>
+      <button class="save-btn" onclick="saveDraft()">Save</button>
+    </div>
+    <div class="progress-bar" id="progress-bar"></div>
+    <div class="step-label" id="step-label"></div>
+    <div class="form-scroll" id="form-scroll"></div>
+    <div class="step-nav">
+      <button class="step-prev" id="step-prev-btn" onclick="prevStep()">Back</button>
+      <button class="step-next" id="step-next-btn" onclick="nextStep()">Continue</button>
+    </div>
+  </div>
+
+  <!-- ── REVIEW VIEW ── -->
+  <div class="view" id="view-review">
+    <div class="form-nav">
+      <button class="back-btn" onclick="showStep(currentStep)">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M9 2L4 7l5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Edit
+      </button>
+      <span class="form-nav-title">Review</span>
+      <button class="save-btn" onclick="saveDraft()">Save</button>
+    </div>
+    <div class="review-scroll" id="review-content"></div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const STEPS = ['Production', 'Camera', 'Rolls', 'Notes'];
+let currentStep = 0;
+let currentReport = null;
+let reports = JSON.parse(localStorage.getItem('cam_reports') || '[]');
+
+function showToast(msg, duration = 2000) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), duration);
+}
+
+function saveReports() {
+  localStorage.setItem('cam_reports', JSON.stringify(reports));
+}
+
+function goHome() {
+  document.getElementById('view-form').classList.remove('active');
+  document.getElementById('view-review').classList.remove('active');
+  document.getElementById('view-home').classList.add('active');
+  renderReportList();
+}
+
+function startNewReport() {
+  currentReport = {
+    id: Date.now(),
+    status: 'draft',
+    createdAt: new Date().toISOString(),
+    // Production
+    production: '',
+    director: '',
+    dp: '',
+    date: new Date().toISOString().split('T')[0],
+    day: '',
+    totalDays: '',
+    unit: '',
+    // Camera
+    camera: '',
+    cameraSerial: '',
+    lens: '',
+    magazine: '',
+    format: '',
+    fps: '24',
+    resolution: '',
+    // Rolls
+    rolls: [],
+    // Notes
+    notes: '',
+    loader: '',
+    acName: '',
+  };
+  currentStep = 0;
+  showForm();
+}
+
+function showForm() {
+  document.getElementById('view-home').classList.remove('active');
+  document.getElementById('view-review').classList.remove('active');
+  document.getElementById('view-form').classList.add('active');
+  renderStep();
+}
+
+function renderProgressBar() {
+  const bar = document.getElementById('progress-bar');
+  bar.innerHTML = STEPS.map((_, i) => {
+    let cls = 'pill';
+    if (i < currentStep) cls += ' done';
+    else if (i === currentStep) cls += ' active';
+    return `<div class="${cls}"></div>`;
+  }).join('');
+  document.getElementById('step-label').textContent = `Step ${currentStep + 1} of ${STEPS.length} — ${STEPS[currentStep]}`;
+  document.getElementById('step-prev-btn').style.display = currentStep === 0 ? 'none' : '';
+  document.getElementById('step-next-btn').textContent = currentStep === STEPS.length - 1 ? 'Review →' : 'Continue';
+}
+
+function renderStep() {
+  renderProgressBar();
+  const scroll = document.getElementById('form-scroll');
+  scroll.scrollTop = 0;
+  document.getElementById('form-nav-title').textContent = currentReport.production || 'New Report';
+
+  if (currentStep === 0) {
+    scroll.innerHTML = `
+      <h2 class="section-title">Production Info</h2>
+      <div class="field">
+        <label>Production Name</label>
+        <input type="text" id="f_production" value="${esc(currentReport.production)}" placeholder="Project title…" autocomplete="off">
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Shoot Date</label>
+          <input type="date" id="f_date" value="${esc(currentReport.date)}">
+        </div>
+        <div class="field">
+          <label>Day # / Total</label>
+          <input type="text" id="f_day" value="${esc(currentReport.day)}" placeholder="e.g. 12 / 40">
+        </div>
+      </div>
+      <div class="field">
+        <label>Director</label>
+        <input type="text" id="f_director" value="${esc(currentReport.director)}" placeholder="Name…" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>Director of Photography</label>
+        <input type="text" id="f_dp" value="${esc(currentReport.dp)}" placeholder="Name…" autocomplete="off">
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Unit</label>
+          <select id="f_unit">
+            <option value="" ${!currentReport.unit?'selected':''}>—</option>
+            <option value="Main" ${currentReport.unit==='Main'?'selected':''}>Main</option>
+            <option value="2nd" ${currentReport.unit==='2nd'?'selected':''}>2nd</option>
+            <option value="Splinter" ${currentReport.unit==='Splinter'?'selected':''}>Splinter</option>
+            <option value="VFX" ${currentReport.unit==='VFX'?'selected':''}>VFX</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>2nd AC Name</label>
+          <input type="text" id="f_acName" value="${esc(currentReport.acName)}" placeholder="Your name…" autocomplete="off">
+        </div>
+      </div>
+    `;
+  } else if (currentStep === 1) {
+    scroll.innerHTML = `
+      <h2 class="section-title">Camera Setup</h2>
+      <div class="field">
+        <label>Camera Body</label>
+        <select id="f_camera">
+          <option value="">Select camera…</option>
+          ${['ARRI ALEXA 35','ARRI ALEXA Mini LF','ARRI ALEXA Mini','ARRI AMIRA','RED KOMODO-X','RED V-RAPTOR XL','RED MONSTRO 8K','Sony VENICE 2','Sony FX9','Sony FX6','Blackmagic URSA Mini Pro','Canon C300 Mk III','Canon C70','Panavision DXL2','Other'].map(c=>`<option value="${c}" ${currentReport.camera===c?'selected':''}>${c}</option>`).join('')}
+        </select>
+      </div>
+      <div class="field">
+        <label>Camera Serial #</label>
+        <input type="text" id="f_cameraSerial" value="${esc(currentReport.cameraSerial)}" placeholder="SN-XXXXXX" autocomplete="off" style="font-family:'DM Mono',monospace">
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Format / Codec</label>
+          <select id="f_format">
+            <option value="">Select…</option>
+            ${['ARRIRAW','ProRes 4444 XQ','ProRes 4444','ProRes 422 HQ','REDCODE RAW','XAVC','Blackmagic RAW','Cinema DNG','Other'].map(f=>`<option value="${f}" ${currentReport.format===f?'selected':''}>${f}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label>Resolution</label>
+          <select id="f_resolution">
+            <option value="">Select…</option>
+            ${['4.6K LF','4K','3.8K LF','4K Open Gate','3K Anamorphic','2K','8K FF','6K FF','6K S35','UHD','4.5K','2.5K','Other'].map(r=>`<option value="${r}" ${currentReport.resolution===r?'selected':''}>${r}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Frame Rate</label>
+          <select id="f_fps">
+            ${['23.976','24','25','29.97','30','47.952','48','50','59.94','60','120','150'].map(f=>`<option value="${f}" ${currentReport.fps===f?'selected':''}>${f} fps</option>`).join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label>Magazine #</label>
+          <input type="text" id="f_magazine" value="${esc(currentReport.magazine)}" placeholder="Mag ID…" autocomplete="off" style="font-family:'DM Mono',monospace">
+        </div>
+      </div>
+      <div class="field">
+        <label>Lens Package</label>
+        <input type="text" id="f_lens" value="${esc(currentReport.lens)}" placeholder="e.g. ARRI/Zeiss Master Primes…" autocomplete="off">
+      </div>
+    `;
+  } else if (currentStep === 2) {
+    const rollsHtml = currentReport.rolls.map((r, i) => renderRollEntry(r, i)).join('');
+    scroll.innerHTML = `
+      <div class="rolls-header">
+        <h2 class="section-title" style="margin:0">Rolls</h2>
+        <button class="add-roll-btn" onclick="addRoll()">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><line x1="6" y1="1" x2="6" y2="11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><line x1="1" y1="6" x2="11" y2="6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          Add Roll
+        </button>
+      </div>
+      <div id="rolls-container">${rollsHtml}</div>
+      ${currentReport.rolls.length === 0 ? `<div style="text-align:center;padding:40px 0;color:var(--text3);font-size:14px;">No rolls yet. Tap Add Roll.</div>` : ''}
+    `;
+  } else if (currentStep === 3) {
+    scroll.innerHTML = `
+      <h2 class="section-title">Notes & Sign-off</h2>
+      <div class="field">
+        <label>Loader / DIT</label>
+        <input type="text" id="f_loader" value="${esc(currentReport.loader)}" placeholder="Name…" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>Notes</label>
+        <textarea id="f_notes" placeholder="Damaged mags, special handling, lab notes…">${esc(currentReport.notes)}</textarea>
+      </div>
+      <div class="field">
+        <label>Camera Inventory / Accessories</label>
+        <textarea id="f_inventory" placeholder="List accessories, add-ons, filters used…">${esc(currentReport.inventory||'')}</textarea>
+      </div>
+    `;
+  }
+}
+
+function renderRollEntry(r, i) {
+  return `
+    <div class="roll-entry" id="roll_${i}">
+      <div class="roll-entry-header">
+        <span class="roll-number">ROLL ${String(i+1).padStart(3,'0')}</span>
+        <button class="remove-roll" onclick="removeRoll(${i})">×</button>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Roll ID</label>
+          <input type="text" value="${esc(r.id||'')}" onchange="updateRoll(${i},'id',this.value)" placeholder="A001…" style="font-family:'DM Mono',monospace" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>Camera</label>
+          <select onchange="updateRoll(${i},'cam',this.value)">
+            ${['A','B','C','D','E'].map(c=>`<option value="${c}" ${(r.cam||'A')===c?'selected':''}>${c} Cam</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Scene(s)</label>
+          <input type="text" value="${esc(r.scene||'')}" onchange="updateRoll(${i},'scene',this.value)" placeholder="12A, 14B…" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>Takes</label>
+          <input type="text" value="${esc(r.takes||'')}" onchange="updateRoll(${i},'takes',this.value)" placeholder="T1–T6…" autocomplete="off">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Focal Length</label>
+          <input type="text" value="${esc(r.focal||'')}" onchange="updateRoll(${i},'focal',this.value)" placeholder="35mm…" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>T-Stop / Iris</label>
+          <input type="text" value="${esc(r.iris||'')}" onchange="updateRoll(${i},'iris',this.value)" placeholder="T2.8…" style="font-family:'DM Mono',monospace" autocomplete="off">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>ISO / EI</label>
+          <input type="text" value="${esc(r.iso||'')}" onchange="updateRoll(${i},'iso',this.value)" placeholder="800…" style="font-family:'DM Mono',monospace" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>Filter(s)</label>
+          <input type="text" value="${esc(r.filter||'')}" onchange="updateRoll(${i},'filter',this.value)" placeholder="ND 1.2, IRND…" autocomplete="off">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Int / Ext</label>
+          <select onchange="updateRoll(${i},'intExt',this.value)">
+            ${['—','INT','EXT','INT/EXT'].map(v=>`<option value="${v}" ${(r.intExt||'—')===v?'selected':''}>${v}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label>Day / Night</label>
+          <select onchange="updateRoll(${i},'dayNight',this.value)">
+            ${['—','DAY','NIGHT','DAWN','DUSK'].map(v=>`<option value="${v}" ${(r.dayNight||'—')===v?'selected':''}>${v}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>Description / Notes</label>
+        <input type="text" value="${esc(r.desc||'')}" onchange="updateRoll(${i},'desc',this.value)" placeholder="Brief description…" autocomplete="off">
+      </div>
+    </div>
+  `;
+}
+
+function addRoll() {
+  collectCurrentStep();
+  currentReport.rolls.push({ id: '', cam: 'A', scene: '', takes: '', focal: '', iris: '', iso: '', filter: '', intExt: '—', dayNight: '—', desc: '' });
+  renderStep();
+  setTimeout(() => {
+    const last = document.querySelector('.roll-entry:last-child');
+    if (last) last.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 50);
+}
+
+function removeRoll(i) {
+  collectCurrentStep();
+  currentReport.rolls.splice(i, 1);
+  renderStep();
+}
+
+function updateRoll(i, key, val) {
+  if (currentReport.rolls[i]) currentReport.rolls[i][key] = val;
+}
+
+function collectCurrentStep() {
+  const g = id => { const el = document.getElementById(id); return el ? el.value : null; };
+  if (currentStep === 0) {
+    currentReport.production = g('f_production') || currentReport.production;
+    currentReport.date = g('f_date') || currentReport.date;
+    currentReport.day = g('f_day') || currentReport.day;
+    currentReport.director = g('f_director') || currentReport.director;
+    currentReport.dp = g('f_dp') || currentReport.dp;
+    currentReport.unit = g('f_unit') || currentReport.unit;
+    currentReport.acName = g('f_acName') || currentReport.acName;
+  } else if (currentStep === 1) {
+    currentReport.camera = g('f_camera') || currentReport.camera;
+    currentReport.cameraSerial = g('f_cameraSerial') || currentReport.cameraSerial;
+    currentReport.format = g('f_format') || currentReport.format;
+    currentReport.resolution = g('f_resolution') || currentReport.resolution;
+    currentReport.fps = g('f_fps') || currentReport.fps;
+    currentReport.magazine = g('f_magazine') || currentReport.magazine;
+    currentReport.lens = g('f_lens') || currentReport.lens;
+  } else if (currentStep === 2) {
+    // rolls updated live via onchange
+  } else if (currentStep === 3) {
+    currentReport.loader = g('f_loader') || currentReport.loader;
+    currentReport.notes = g('f_notes') || currentReport.notes;
+    currentReport.inventory = g('f_inventory') || currentReport.inventory;
+  }
+}
+
+function prevStep() {
+  if (currentStep === 0) { goHome(); return; }
+  collectCurrentStep();
+  currentStep--;
+  renderStep();
+}
+
+function nextStep() {
+  collectCurrentStep();
+  if (currentStep < STEPS.length - 1) {
+    currentStep++;
+    renderStep();
+  } else {
+    showReview();
+  }
+}
+
+function showStep(i) {
+  currentStep = i;
+  document.getElementById('view-review').classList.remove('active');
+  document.getElementById('view-form').classList.add('active');
+  renderStep();
+}
+
+function saveDraft() {
+  collectCurrentStep();
+  const idx = reports.findIndex(r => r.id === currentReport.id);
+  if (idx > -1) reports[idx] = currentReport;
+  else reports.unshift(currentReport);
+  saveReports();
+  showToast('Draft saved');
+}
+
+function showReview() {
+  collectCurrentStep();
+  document.getElementById('view-form').classList.remove('active');
+  document.getElementById('view-review').classList.add('active');
+
+  const r = currentReport;
+  const row = (k, v) => v ? `<div class="review-row"><span class="review-key">${k}</span><span class="review-val">${esc(v)}</span></div>` : '';
+
+  document.getElementById('review-content').innerHTML = `
+    <div style="padding:20px 0 0">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px">
+        <h2 style="font-size:22px;font-weight:300;letter-spacing:-0.02em;color:var(--text)">${esc(r.production)||'Untitled'}</h2>
+        <span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--accent2)">${r.status==='complete'?'● COMPLETE':'○ DRAFT'}</span>
+      </div>
+      <p style="font-family:'DM Mono',monospace;font-size:12px;color:var(--text3)">${esc(r.date)} · Day ${esc(r.day)||'?'} · ${esc(r.unit)||''} Unit</p>
+    </div>
+
+    <div class="review-section">
+      <div class="review-section-title">Production</div>
+      ${row('Director', r.director)}
+      ${row('DP', r.dp)}
+      ${row('2nd AC', r.acName)}
+      ${row('Loader / DIT', r.loader)}
+    </div>
+
+    <div class="review-section">
+      <div class="review-section-title">Camera</div>
+      ${row('Body', r.camera)}
+      ${row('Serial', r.cameraSerial)}
+      ${row('Format', r.format)}
+      ${row('Resolution', r.resolution)}
+      ${row('Frame Rate', r.fps ? r.fps + ' fps' : '')}
+      ${row('Magazine', r.magazine)}
+      ${row('Lens Package', r.lens)}
+    </div>
+
+    ${r.rolls.length > 0 ? `
+    <div class="review-section">
+      <div class="review-section-title">Rolls (${r.rolls.length})</div>
+      ${r.rolls.map((rl, i) => `
+        <div class="roll-review">
+          <div class="roll-review-title">ROLL ${String(i+1).padStart(3,'0')} · ${rl.id||'—'} · ${rl.cam||'A'} Cam</div>
+          ${row('Scene(s)', rl.scene)} ${row('Takes', rl.takes)}
+          ${row('Focal Length', rl.focal)} ${row('T-Stop', rl.iris)}
+          ${row('ISO/EI', rl.iso)} ${row('Filter', rl.filter)}
+          ${row('Setting', [rl.intExt!=='—'?rl.intExt:'', rl.dayNight!=='—'?rl.dayNight:''].filter(Boolean).join(' · '))}
+          ${rl.desc ? row('Notes', rl.desc) : ''}
+        </div>
+      `).join('')}
+    </div>` : ''}
+
+    ${r.notes || r.inventory ? `
+    <div class="review-section">
+      <div class="review-section-title">Notes</div>
+      ${r.notes ? `<p style="font-size:14px;color:var(--text);line-height:1.6;margin-bottom:8px">${esc(r.notes)}</p>` : ''}
+      ${r.inventory ? `<p style="font-size:14px;color:var(--text2);line-height:1.6">${esc(r.inventory)}</p>` : ''}
+    </div>` : ''}
+
+    <div style="padding-bottom:40px">
+      <button class="complete-btn" onclick="completeReport()">Mark Complete</button>
+      <button class="export-btn" onclick="exportReport()">Export as Text</button>
+    </div>
+  `;
+}
+
+function completeReport() {
+  currentReport.status = 'complete';
+  const idx = reports.findIndex(r => r.id === currentReport.id);
+  if (idx > -1) reports[idx] = currentReport;
+  else reports.unshift(currentReport);
+  saveReports();
+  showToast('Report marked complete ✓');
+  showReview();
+}
+
+function exportReport() {
+  const r = currentReport;
+  const lines = [
+    '═══════════════════════════════════',
+    '         CAMERA REPORT',
+    '═══════════════════════════════════',
+    `PRODUCTION   ${r.production}`,
+    `DATE         ${r.date}     DAY ${r.day}`,
+    `DIRECTOR     ${r.director}`,
+    `DP           ${r.dp}`,
+    `2ND AC       ${r.acName}`,
+    `UNIT         ${r.unit}`,
+    '───────────────────────────────────',
+    `CAMERA       ${r.camera}`,
+    `SERIAL       ${r.cameraSerial}`,
+    `FORMAT       ${r.format}`,
+    `RESOLUTION   ${r.resolution}`,
+    `FRAME RATE   ${r.fps} fps`,
+    `MAGAZINE     ${r.magazine}`,
+    `LENSES       ${r.lens}`,
+    '───────────────────────────────────',
+    ...r.rolls.flatMap((rl, i) => [
+      `ROLL ${String(i+1).padStart(3,'0')} · ${rl.id} · ${rl.cam} CAM`,
+      `  Scene: ${rl.scene}  Takes: ${rl.takes}`,
+      `  Focal: ${rl.focal}  T-Stop: ${rl.iris}  ISO: ${rl.iso}`,
+      `  Filter: ${rl.filter}  ${rl.intExt} ${rl.dayNight}`,
+      rl.desc ? `  Notes: ${rl.desc}` : '',
+      ''
+    ]),
+    '───────────────────────────────────',
+    r.notes ? `NOTES\n${r.notes}\n` : '',
+    r.loader ? `LOADER/DIT   ${r.loader}` : '',
+    '═══════════════════════════════════',
+  ].filter(l => l !== null).join('\n');
+
+  if (navigator.share) {
+    navigator.share({ title: `Camera Report – ${r.production}`, text: lines });
+  } else {
+    const a = document.createElement('a');
+    a.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(lines);
+    a.download = `cam_report_${r.production.replace(/\s+/g,'_')}_${r.date}.txt`;
+    a.click();
+  }
+}
+
+function renderReportList() {
+  const list = document.getElementById('reports-list');
+  const empty = document.getElementById('empty-state');
+  if (reports.length === 0) {
+    empty.style.display = 'flex';
+    return;
+  }
+  empty.style.display = 'none';
+
+  const sorted = [...reports].sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt));
+  list.innerHTML = sorted.map(r => `
+    <div class="report-card" onclick="openReport('${r.id}')">
+      <div class="report-card-header">
+        <span class="report-card-title">${esc(r.production) || 'Untitled'}</span>
+        <span class="report-card-badge ${r.status === 'complete' ? 'badge-complete' : 'badge-draft'}">${r.status === 'complete' ? 'COMPLETE' : 'DRAFT'}</span>
+      </div>
+      <div class="report-card-meta">
+        <span>${esc(r.date)||'No date'}</span>
+        ${r.day ? `<span>Day ${esc(r.day)}</span>` : ''}
+        ${r.rolls.length ? `<span>${r.rolls.length} roll${r.rolls.length!==1?'s':''}</span>` : ''}
+        ${r.camera ? `<span>${esc(r.camera.split(' ').slice(0,2).join(' '))}</span>` : ''}
+      </div>
+      <button class="delete-btn" onclick="event.stopPropagation();deleteReport('${r.id}')">×</button>
+    </div>
+  `).join('') + `<div style="height:80px"></div>`;
+}
+
+function openReport(id) {
+  const r = reports.find(r => r.id == id);
+  if (!r) return;
+  currentReport = JSON.parse(JSON.stringify(r));
+  currentStep = 0;
+  showReview();
+}
+
+function deleteReport(id) {
+  if (!confirm('Delete this report?')) return;
+  reports = reports.filter(r => r.id != id);
+  saveReports();
+  renderReportList();
+}
+
+function esc(str) {
+  if (!str) return '';
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Init
+renderReportList();
+
+// Service worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
